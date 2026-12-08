@@ -51,7 +51,7 @@ label{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--mut)}
 input,select,textarea{font:16px Figtree,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
 textarea{min-height:110px}
 .card{background:var(--card);border-radius:16px;padding:16px}
-.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grid2>:last-child:nth-child(odd){grid-column:1/-1}
 .map{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:center}
 .map svg{width:150px;height:auto}
 .sites{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -66,7 +66,7 @@ textarea{min-height:110px}
 .stat{background:var(--card);border-radius:14px;padding:12px 14px}
 .stat b{display:block;font-size:clamp(22px,5.5vw,30px);line-height:1.15;white-space:nowrap}
 .fig{position:relative;height:280px;margin-top:6px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
-.fig.s{height:200px}
+.fig.s{height:220px}.fig svg{touch-action:pan-y;cursor:crosshair}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .alert{border-radius:16px;padding:14px 16px;border:1.5px solid var(--line);display:grid;gap:2px}
 .alert.warn{border-color:color-mix(in srgb,var(--acc) 50%,transparent);background:color-mix(in srgb,var(--acc) 8%,transparent)}
@@ -130,7 +130,7 @@ function norm(){for(const q of S.profiles){q.doses=q.doses||[];q.weights=q.weigh
   for(const d of q.doses)if(OLDSITE[d.site])d.site=OLDSITE[d.site]}}
 norm();
 let ui={tab:'home',pid:S.profiles[0]?.id,range:90,lvl:true};try{Object.assign(ui,JSON.parse(localStorage.getItem(UK))||{})}catch(e){}
-if(!['home','doses','weight','checkin','setup'].includes(ui.tab))ui.tab='home';
+if(!['home','doses','weight','setup'].includes(ui.tab))ui.tab='home';
 let art=null,dl=null,ro=false,pubT=null,undo=null,site=null,delArm=false,ci=null;
 const P=()=>S.profiles.find(p=>p.id===ui.pid)||S.profiles[0];
 const saveUi=()=>{try{localStorage.setItem(UK,JSON.stringify(ui))}catch(e){}};
@@ -203,51 +203,84 @@ function vialInfo(p){
 }
 
 /* ---------- chart ---------- */
-function chart(svg,p,opt){
+function rangeFrom(){if(!ui.range)return -Infinity;const d=new Date();d.setDate(d.getDate()-ui.range);return +d}
+function xAxis(W,H,m,x0,x1,sx){let g='';const nT=W<520?3:5;for(let i=0;i<=nT;i++){const t=x0+(x1-x0)*i/nT;g+=`<text x="${sx(t)}" y="${H-8}" text-anchor="${i===0?'start':i===nT?'end':'middle'}" font-size="12" fill="var(--mut)">${fmtD(new Date(t))}</text>`}return g}
+/* tap or drag on a chart to read the nearest value */
+function pickable(svg,W,H,m,pts,lines){
+  let ov=null;
+  const show=e=>{
+    const r=svg.getBoundingClientRect(),px=e.clientX-r.left;if(!pts.length)return;
+    let best=pts[0];for(const q of pts)if(Math.abs(q[0]-px)<Math.abs(best[0]-px))best=q;
+    const [x,y]=best,ls=lines(best),bw=Math.max(...ls.map(s=>s.length))*7+20,bh=ls.length*18+12;
+    let bx=x+12;if(bx+bw>W-4)bx=x-12-bw;const by=Math.max(m.t,Math.min(y-bh/2,H-m.b-bh));
+    if(!ov||!ov.isConnected){ov=document.createElementNS('http://www.w3.org/2000/svg','g');svg.appendChild(ov)}
+    ov.innerHTML=`<line x1="${x}" x2="${x}" y1="${m.t}" y2="${H-m.b}" stroke="var(--mut)" stroke-dasharray="3 3"/><circle cx="${x}" cy="${y}" r="6" fill="var(--bg)" stroke="var(--ink)" stroke-width="2.5"/>
+      <rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="8" fill="var(--ink)"/>${ls.map((s,i)=>`<text x="${bx+10}" y="${by+21+i*18}" font-size="13" font-weight="${i?500:700}" fill="var(--bg)">${esc(s)}</text>`).join('')}`;
+  };
+  svg.onpointerdown=e=>{show(e);try{svg.setPointerCapture(e.pointerId)}catch(x){}};
+  svg.onpointermove=e=>{if(e.buttons||e.pointerType==='mouse')show(e)};
+  svg.onpointerleave=()=>{if(ov){ov.remove();ov=null}};
+}
+function wChart(svg,p){
   const draw=()=>{
     const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
-    const range=opt.range;let from=-Infinity;if(range){const d=new Date();d.setDate(d.getDate()-range);from=+d}
-    const ws=wAsc(p),tr=trend(ws);
-    const pts=ws.map(w=>[+pd(w.at),wU(w.lb)]).filter(x=>x[0]>=from);
-    const tl=tr.map(q=>[q[0],wU(q[1])]).filter(x=>x[0]>=from);
-    const ds=p.doses.map(d=>[+pd(d.at),d]).filter(x=>x[0]>=from);
-    if(!pts.length&&!(opt.lvl&&ds.length)){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mut)" font-size="15">Nothing logged in this range yet</text>`;return}
-    const goal=p.goal&&opt.goal!==false?wU(+p.goal):null;
-    let x0=Math.min(...pts.map(q=>q[0]),...ds.map(q=>q[0])),x1=Date.now();
-    if(range)x0=from;if(x1-x0<864e5*3)x0=x1-864e5*7;
-    const m={l:40,r:opt.lvl?40:12,t:14,b:30},sx=t=>m.l+(t-x0)/(x1-x0)*(W-m.l-m.r);
-    let g='';
-    if(pts.length){
-      let ys=pts.map(q=>q[1]);if(goal&&Math.abs(goal-ys[ys.length-1])<25)ys.push(goal);
-      let y0=Math.min(...ys),y1=Math.max(...ys);const py=Math.max(1,(y1-y0)*.12);y0=Math.floor(y0-py);y1=Math.ceil(y1+py);
-      const sy=v=>m.t+(1-(v-y0)/(y1-y0))*(H-m.t-m.b);
-      const step=[1,2,5,10,20,50].find(s=>(y1-y0)/s<=5)||100;
-      for(let v=Math.ceil(y0/step)*step;v<=y1;v+=step)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${sy(v)}" y2="${sy(v)}" stroke="var(--line)"/><text x="${m.l-6}" y="${sy(v)+4}" text-anchor="end" font-size="12" fill="var(--mut)">${v}</text>`;
-      if(goal&&goal>=y0&&goal<=y1)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${sy(goal)}" y2="${sy(goal)}" stroke="var(--blue)" stroke-dasharray="5 5"/><text x="${m.l+4}" y="${sy(goal)-6}" font-size="12" fill="var(--blue)">goal ${Math.round(goal)}</text>`;
-      opt.post=()=>{let h='';
-        h+=pts.map(q=>`<circle cx="${sx(q[0])}" cy="${sy(q[1])}" r="${pts.length>90?2:3}" fill="var(--mut)" opacity=".55"/>`).join('');
-        h+=`<polyline fill="none" stroke="var(--ink)" stroke-width="2.75" stroke-linejoin="round" stroke-linecap="round" points="${tl.map(q=>sx(q[0])+','+sy(q[1])).join(' ')}"/>`;
-        const lp=tl[tl.length-1];if(lp)h+=`<circle cx="${sx(lp[0])}" cy="${sy(lp[1])}" r="6" fill="var(--acc)" stroke="var(--bg)" stroke-width="2"/>`;return h};
-    }
-    if(opt.lvl&&p.doses.length){
-      const N=Math.min(400,Math.max(60,Math.round(W/3))),L=[];
-      for(let i=0;i<=N;i++){const x=x0+(x1-x0)*i/N;L.push([x,level(p,x)])}
-      for(const [t] of ds){L.push([t-1,level(p,t-1)],[t,level(p,t)])}L.sort((a,b)=>a[0]-b[0]);
-      const mx=Math.max(1,...L.map(q=>q[1]))*1.1,ly=v=>m.t+(1-v/mx)*(H-m.t-m.b);
-      const tick=[1,2,4,5,10,20].find(s=>mx/s<=4)||50;
-      for(let v=0;v<=mx;v+=tick)g+=`<text x="${W-m.r+6}" y="${ly(v)+4}" font-size="11" fill="${esc(p.color)}">${v}</text>`;
-      g+=`<path d="M${sx(L[0][0])},${ly(0)} ${L.map(q=>'L'+sx(q[0])+','+ly(q[1])).join(' ')} L${sx(L[L.length-1][0])},${ly(0)}Z" fill="${esc(p.color)}" opacity=".10"/>`;
-      g+=`<polyline fill="none" stroke="${esc(p.color)}" stroke-width="1.75" opacity=".85" points="${L.map(q=>sx(q[0])+','+ly(q[1])).join(' ')}"/>`;
-    }
-    g+=ds.map(([t,d])=>`<path d="M${sx(t)-5},${H-m.b} L${sx(t)+5},${H-m.b} L${sx(t)},${H-m.b-8}Z" fill="${esc(p.color)}"><title>${esc(d.compound)} ${esc(d.mg)} mg, ${fmtD(new Date(t))}</title></path>`).join('');
-    const nT=W<520?3:5;for(let i=0;i<=nT;i++){const t=x0+(x1-x0)*i/nT;g+=`<text x="${sx(t)}" y="${H-8}" text-anchor="${i===0?'start':i===nT?'end':'middle'}" font-size="12" fill="var(--mut)">${fmtD(new Date(t))}</text>`}
-    if(opt.post)g+=opt.post();
+    const from=rangeFrom(),ws=wAsc(p),tr=trend(ws),u=S.units;
+    const pts=ws.map((w,i)=>[+pd(w.at),wU(w.lb),wU(tr[i][1])]).filter(x=>x[0]>=from);
+    if(!pts.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mut)" font-size="15">No weigh-ins in this range</text>`;svg.onpointerdown=null;return}
+    const ds=p.doses.map(d=>+pd(d.at)).filter(t=>t>=from);
+    const goal=+p.goal?wU(+p.goal):null;
+    let x0=ui.range?from:Math.min(pts[0][0],...ds),x1=Date.now();if(x1-x0<864e5*3)x0=x1-864e5*7;
+    let ys=pts.flatMap(q=>[q[1],q[2]]);const showGoal=goal&&goal>=Math.min(...ys)-15&&goal<=Math.max(...ys)+15;if(showGoal)ys.push(goal);
+    let y0=Math.min(...ys),y1=Math.max(...ys);const py=Math.max(1,(y1-y0)*.1);y0=Math.floor(y0-py);y1=Math.ceil(y1+py);
+    const m={l:44,r:14,t:16,b:30},sx=t=>m.l+(t-x0)/(x1-x0)*(W-m.l-m.r),sy=v=>m.t+(1-(v-y0)/(y1-y0))*(H-m.t-m.b);
+    const step=[1,2,5,10,20,50].find(s=>(y1-y0)/s<=5)||100;let g='';
+    for(let v=Math.ceil(y0/step)*step;v<=y1;v+=step)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${sy(v)}" y2="${sy(v)}" stroke="var(--line)"/><text x="${m.l-8}" y="${sy(v)+4}" text-anchor="end" font-size="12" fill="var(--mut)">${v}</text>`;
+    g+=`<text x="${m.l-8}" y="${m.t-4}" text-anchor="end" font-size="11" fill="var(--mut)">${u}</text>`;
+    g+=ds.map(t=>`<path d="M${sx(t)-5},${H-m.b} L${sx(t)+5},${H-m.b} L${sx(t)},${H-m.b-8}Z" fill="${esc(p.color)}"/>`).join('');
+    if(showGoal)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${sy(goal)}" y2="${sy(goal)}" stroke="var(--blue)" stroke-width="1.5" stroke-dasharray="6 5"/><text x="${W-m.r}" y="${sy(goal)-6}" text-anchor="end" font-size="12" font-weight="600" fill="var(--blue)">Goal ${Math.round(goal)}</text>`;
+    g+=xAxis(W,H,m,x0,x1,sx);
+    g+=pts.map(q=>`<circle cx="${sx(q[0])}" cy="${sy(q[1])}" r="${pts.length>90?2.2:3}" fill="var(--mut)" opacity=".5"/>`).join('');
+    g+=`<polyline fill="none" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="${pts.map(q=>sx(q[0])+','+sy(q[2])).join(' ')}"/>`;
+    const lp=pts[pts.length-1];g+=`<circle cx="${sx(lp[0])}" cy="${sy(lp[2])}" r="6" fill="var(--acc)" stroke="var(--bg)" stroke-width="2"/>`;
     svg.innerHTML=g;
+    pickable(svg,W,H,m,pts.map(q=>[sx(q[0]),sy(q[1]),q]),b=>{const q=b[2];return [fmtD(new Date(q[0])),`Scale ${r1(q[1])} ${u}`,`Trend ${r1(q[2])} ${u}`]});
   };
-  const cro=new ResizeObserver(draw);cro.observe(svg);
+  const wro=new ResizeObserver(draw);wro.observe(svg);
+}
+function lChart(svg,p){
+  const draw=()=>{
+    const W=svg.clientWidth,H=svg.clientHeight;if(!W||!p.doses.length)return;
+    const n=nextDue(p),from=rangeFrom(),now=Date.now();
+    let x0=ui.range?from:+pd(dosesAsc(p)[0].at),x1=n?Math.max(now,+n.due):now;
+    const N=Math.min(360,Math.max(60,Math.round(W/3))),L=[];
+    for(let i=0;i<=N;i++){const x=x0+(x1-x0)*i/N;L.push([x,level(p,x)])}
+    for(const d of p.doses){const t=+pd(d.at);if(t>=x0&&t<=x1)L.push([t-1,level(p,t-1)],[t,level(p,t)])}
+    L.sort((a,b)=>a[0]-b[0]);
+    const past=L.filter(q=>q[0]<=now),fut=L.filter(q=>q[0]>=now);
+    const mx=Math.max(1,...L.map(q=>q[1]))*1.15;
+    const m={l:44,r:14,t:16,b:30},sx=t=>m.l+(t-x0)/(x1-x0)*(W-m.l-m.r),sy=v=>m.t+(1-v/mx)*(H-m.t-m.b);
+    const tick=[1,2,4,5,10,20].find(s=>mx/s<=4)||50;let g='';
+    for(let v=0;v<=mx;v+=tick)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${sy(v)}" y2="${sy(v)}" stroke="var(--line)"/><text x="${m.l-8}" y="${sy(v)+4}" text-anchor="end" font-size="12" fill="var(--mut)">${v}</text>`;
+    g+=`<text x="${m.l-8}" y="${m.t-4}" text-anchor="end" font-size="11" fill="var(--mut)">mg</text>`;
+    const path=a=>a.map((q,i)=>(i?'L':'M')+sx(q[0])+','+sy(q[1])).join(' ');
+    if(past.length)g+=`<path d="${path(past)} L${sx(past[past.length-1][0])},${sy(0)} L${sx(past[0][0])},${sy(0)}Z" fill="${esc(p.color)}" opacity=".16"/><path d="${path(past)}" fill="none" stroke="${esc(p.color)}" stroke-width="2.5" stroke-linejoin="round"/>`;
+    if(fut.length>1)g+=`<path d="${path(fut)}" fill="none" stroke="${esc(p.color)}" stroke-width="2.5" stroke-dasharray="5 5"/>`;
+    g+=xAxis(W,H,m,x0,x1,sx);
+    const ln=level(p,now),nx=sx(now);
+    g+=`<line x1="${nx}" x2="${nx}" y1="${m.t}" y2="${H-m.b}" stroke="var(--ink)" stroke-width="1.5"/><circle cx="${nx}" cy="${sy(ln)}" r="6" fill="${esc(p.color)}" stroke="var(--bg)" stroke-width="2"/>`;
+    const lab=`Now ${r1(ln)} mg`,lw=lab.length*7.2+16,lx=Math.min(Math.max(nx-lw/2,m.l),W-m.r-lw);
+    g+=`<rect x="${lx}" y="${m.t-2}" width="${lw}" height="22" rx="6" fill="var(--ink)"/><text x="${lx+8}" y="${m.t+13}" font-size="13" font-weight="700" fill="var(--bg)">${lab}</text>`;
+    if(n&&+n.due>now){const dx=sx(+n.due),dl=level(p,+n.due-1);g+=`<circle cx="${dx}" cy="${sy(dl)}" r="5" fill="var(--bg)" stroke="${esc(p.color)}" stroke-width="2.5"/><text x="${dx-8}" y="${sy(dl)-10}" text-anchor="end" font-size="12" font-weight="600" fill="var(--mut)">next dose</text>`}
+    svg.innerHTML=g;
+    const picks=p.doses.map(d=>[+pd(d.at),d]).filter(q=>q[0]>=x0&&q[0]<=x1).map(([t,d])=>[sx(t),sy(level(p,t)),{t,d}]);
+    for(let i=0;i<=40;i++){const t=x0+(x1-x0)*i/40;picks.push([sx(t),sy(level(p,t)),{t}])}
+    pickable(svg,W,H,m,picks,b=>{const o=b[2];return o.d?[fmtD(new Date(o.t))+' · dose',`${o.d.mg} mg injected`,`Level ${r1(level(p,o.t))} mg`]:[fmtD(new Date(o.t))+(o.t>now?' (projected)':''),`Level ${r1(level(p,o.t))} mg`]});
+  };
+  const lro=new ResizeObserver(draw);lro.observe(svg);
 }
 const rangeBtns=()=>`<div class="seg">${RANGES.map(r=>`<button type="button" class="chip sm${ui.range===r[0]?' on':''}" data-range="${r[0]}">${r[1]}</button>`).join('')}</div>`;
-const chartKey=p=>`<div class="key"><span><i style="background:var(--ink)"></i>Weight trend</span><span><i style="background:var(--mut);height:6px;width:6px;border-radius:50%"></i>Weigh-ins</span><span><i style="background:${esc(p.color)}"></i>Est. drug level (mg, right)</span><span>▲ Doses</span></div>`;
+const wKey=p=>`<div class="key"><span><i style="background:var(--ink);height:3px"></i>Trend (smoothed)</span><span><i style="background:var(--mut);height:7px;width:7px;border-radius:50%;opacity:.6"></i>Scale readings</span><span><b style="color:${esc(p.color)}">▲</b> Dose days</span><span>Tap the chart to read a day</span></div>`;
+const lBlock=p=>p.doses.length?`<div class="card"><h3>Medication level (estimate)</h3><p class="mut sm" style="margin:0 0 4px">How much ${esc(p.compound||'medication')} is likely still in the body. Each shot makes it jump, then it fades by half every ${half(p.compound)} days. Dashed part: where it's heading if nothing changes.</p><div class="fig s"><svg id="lc" role="img" aria-label="Estimated medication level over time"></svg></div></div>`:'';
 
 /* ---------- render ---------- */
 function render(){
@@ -260,7 +293,7 @@ function render(){
   else{const d=n.days;head=d>1?`In ${d} days`:d===1?'Tomorrow':d===0?'Due today':`${-d} day${d<-1?'s':''} overdue`;
     sub=`${n.due.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}. Last: ${esc(n.last.mg)} mg, ${fmtD(n.l)}${n.last.site?', '+esc(siteName(n.last.site)).toLowerCase():''}.`}
   const late=n&&n.days<0;
-  const tabs=[['home','Overview'],['doses','Doses'],['weight','Weight'],['checkin','Check-in'],['setup','Profile']];
+  const tabs=[['home','Overview'],['doses','Doses'],['weight','Weight'],['setup','Profile']];
   $('#app').innerHTML=`
   <section class="label" style="--pc:${esc(p.color)}">
     <svg class="ring" viewBox="0 0 140 140" role="img" aria-label="Progress to next dose">
@@ -278,7 +311,7 @@ function render(){
   <nav class="tabs">${tabs.map(t=>`<button class="tab${ui.tab===t[0]?' on':''}" data-tab="${t[0]}" type="button">${t[1]}</button>`).join('')}</nav>
   <div id="view"></div>`;
   $('#first')&&($('#first').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const n=JSON.parse(await f.text());if(!Array.isArray(n.profiles))throw 0;S=n;norm();ui.pid=S.profiles[0]?.id;save();toast('Backup loaded')}catch(x){toast('That is not a Dosebook backup')}});
-  ({home:vHome,doses:vDoses,weight:vWeight,checkin:vCheck,setup:vSetup})[ui.tab](p);
+  ({home:vHome,doses:vDoses,weight:vWeight,setup:vSetup})[ui.tab](p);
 }
 
 function statTiles(p){
@@ -290,33 +323,32 @@ function statTiles(p){
   let goalTxt='Not set',goalSub='Set it in Profile';
   if(goal&&tNow!=null){const d=tNow-goal;goalTxt=Math.abs(d)<1?'At goal':d>0?`${r1(wU(d))} ${u} to go`:`${r1(wU(-d))} ${u} under`;goalSub=`Goal ${Math.round(wU(goal))} ${u}`}
   return `<div class="stats">
-    <div class="stat"><span class="mut sm">Current weight</span><b>${last?wFmt(last.lb)+' <span class="sm mut">'+u+'</span>':'–'}</b><span class="sm ${last&&first&&last.lb<first.lb?'dn':'up'}">${last&&first&&last!==first?sgn(wU(last.lb-first.lb))+' since '+fmtD(pd(first.at)):last?fmtD(pd(last.at)):'No weigh-ins'}</span></div>
+    <div class="stat"><span class="mut sm">Current weight</span><b>${last?wFmt(last.lb)+' <span class="sm mut">'+u+'</span>':'–'}</b><span class="sm ${!last||last===first?'mut':last.lb<first.lb?'dn':'up'}">${last&&first&&last!==first?sgn(wU(last.lb-first.lb))+' since '+fmtD(pd(first.at)):last?fmtD(pd(last.at)):'No weigh-ins'}</span></div>
     <div class="stat"><span class="mut sm">Trend</span><b>${tNow!=null?r1(wU(tNow))+' <span class="sm mut">'+u+'</span>':'–'}</b><span class="mut sm">smoothed</span></div>
     <div class="stat"><span class="mut sm">BMI</span><b>${bmi?bmi.toFixed(1):'–'}</b><span class="mut sm">${bmi?bmiCat(bmi):'Add height in Profile'}</span></div>
     <div class="stat"><span class="mut sm">Body fat</span><b>${lastBf?esc(lastBf.bf)+'%':'–'}</b><span class="sm ${lastBf&&firstBf&&lastBf.bf<firstBf.bf?'dn':'mut'}">${lastBf&&firstBf&&lastBf!==firstBf?sgn(lastBf.bf-firstBf.bf)+' pts':'from scale'}</span></div>
     <div class="stat"><span class="mut sm">Goal</span><b style="font-size:clamp(18px,4.5vw,24px)">${goalTxt}</b><span class="mut sm">${goalSub}</span></div>
   </div>`;
 }
-function stallBox(p){const s=stall(p);return s?`<div class="alert warn"><b>Trend has been rising for ${s.days} days</b><span class="sm">Up ${r1(wU(s.rise))} ${S.units} on the smoothed trend. Check-ins below can help you spot what changed.</span></div>`:''}
+function stallBox(p){const s=stall(p);return s?`<div class="alert warn"><b>Trend has been rising for ${s.days} days</b><span class="sm">Up ${r1(wU(s.rise))} ${S.units} on the smoothed trend. Worth a look at food, activity or dose timing.</span></div>`:''}
 
 function vHome(p){
   const n=nextDue(p),ds=dosesAsc(p),last=ds[ds.length-1],vi=vialInfo(p);
   const lvlNow=level(p,Date.now()),lvlDue=n?level(p,+n.due-1):0;
-  const lc=[...p.checkins].sort((a,b)=>b.date.localeCompare(a.date))[0];
   $('#view').innerHTML=`<div class="panel">
     ${stallBox(p)}
     ${statTiles(p)}
-    <div class="card"><div class="top"><h3>Weight and drug level</h3>${rangeBtns()}</div>
-      <div class="fig"><svg id="hc" role="img" aria-label="Weight trend with estimated drug level"></svg></div>${chartKey(p)}</div>
+    <div class="top">${rangeBtns()}</div>
+    ${p.weights.length?`<div class="card"><h3>Weight</h3><div class="fig"><svg id="hc" role="img" aria-label="Weight over time"></svg></div>${wKey(p)}</div>`:`<div class="empty">No weigh-ins for ${esc(p.name)} yet. Add one in the Weight tab.</div>`}
+    ${lBlock(p)}
     <div class="grid2">
       <div class="card"><h3>Protocol</h3>${last?`<div><b>${esc(last.compound)}</b> · ${esc(last.mg)} mg every ${esc(p.every)} days</div>
         <div class="mut sm">Started ${fmtD(pd(ds[0].at))}${pd(ds[0].at).getFullYear()!==new Date().getFullYear()?' '+pd(ds[0].at).getFullYear():''} · ${ds.length} dose${ds.length===1?'':'s'} logged</div>`:'<div class="mut">No doses yet</div>'}</div>
       <div class="card"><h3>Estimated level</h3>${p.doses.length?`<div><b>${r1(lvlNow)} mg</b> in system now</div><div class="mut sm">About ${r1(lvlDue)} mg by next dose · ${half(p.compound)}-day half-life</div>`:'<div class="mut">Log doses to see this</div>'}</div>
       <div class="card"><h3>Vial / pen</h3>${vi?`<div><b>${r1(vi.left)} mg</b> left of ${esc(vi.total)} mg</div><div class="bar" style="margin:8px 0;--pc:${esc(p.color)}"><i style="width:${Math.round(vi.left/vi.total*100)}%"></i></div><div class="mut sm">${vi.doses!=null?`About ${vi.doses} dose${vi.doses===1?'':'s'} at ${esc(last.mg)} mg`:''}</div>`:'<div class="mut sm">Add your current vial in Profile to track what\'s left.</div>'}</div>
-      <div class="card"><h3>Last check-in</h3>${lc?`<div><b>${fmtD(pd(lc.date))}</b></div><div class="mut sm">${[lc.ate&&'Ate '+lc.ate.toLowerCase(),lc.moved&&'moved '+lc.moved.toLowerCase(),lc.feel&&'dose '+lc.feel.toLowerCase()].filter(Boolean).map(esc).join(', ')}${lc.side&&lc.side.length?'. '+lc.side.map(esc).join(', '):''}</div>`:'<div class="mut sm">None yet. It takes 5 seconds in the Check-in tab.</div>'}</div>
     </div>
   </div>`;
-  chart($('#hc'),p,{range:ui.range,lvl:true});
+  if(p.weights.length)wChart($('#hc'),p);if(p.doses.length)lChart($('#lc'),p);
 }
 
 function vDoses(p){
@@ -345,13 +377,13 @@ function vDoses(p){
     <div><button class="btn" type="submit">Save dose</button></div>
     <datalist id="cl">${COMPOUNDS.map(c=>`<option value="${c}">`).join('')}</datalist>
   </form>
-  ${p.doses.length?`<h2>Estimated drug level</h2><div class="card"><div class="top"><span class="mut sm">Rough estimate from a ${half(p.compound)}-day half-life</span>${rangeBtns()}</div><div class="fig s"><svg id="lc" role="img" aria-label="Estimated drug level"></svg></div></div>`:''}
+  ${p.doses.length?`<h2>Medication level</h2><div class="top" style="margin-bottom:10px">${rangeBtns()}</div>${lBlock(p)}`:''}
   <h2>Dose history <span class="mut sm">${p.doses.length} doses</span></h2>
   ${cy.length?`<ul class="list">${show.map(c=>{const d=c.d,t=pd(d.at);return `<li><div class="when">${fmtD(t)}<small>${t.getFullYear()!==new Date().getFullYear()?t.getFullYear()+' · ':''}${fmtT(t)}</small></div>
     <div><b>#${c.n} · ${esc(d.compound)} ${esc(d.mg)} mg</b>${c.live?' <span class="sm" style="color:var(--acc);font-weight:700">current</span>':''}<div class="mut sm">${esc(siteName(d.site))}${c.delta!=null?` · <span class="${c.delta<0?'dn':'up'}">${sgn(wU(c.delta))} ${S.units}</span> this cycle`:''}${d.note?' · '+esc(d.note):''}</div></div>
     <button class="x" data-deld="${esc(d.id)}" aria-label="Delete dose" type="button">×</button></li>`}).join('')}</ul>
     ${cy.length>10?`<p><button class="btn g" type="button" id="more">${ui.allDoses?'Show fewer':'Show all '+cy.length}</button></p>`:''}`:'<div class="empty">No doses logged for '+esc(p.name)+' yet.</div>'}`;
-  if(p.doses.length){const svg=$('#lc');const p2=Object.assign({},p,{weights:[]});chart(svg,p2,{range:ui.range,lvl:true})}
+  if(p.doses.length)lChart($('#lc'),p);
   $('#more')&&($('#more').onclick=()=>{ui.allDoses=!ui.allDoses;vDoses(p)});
   $('#df').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const mg=parseFloat(f.get('mg'));if(!(mg>=0))return;
     p.doses.push({id:uid(),at:f.get('at'),mg:String(mg),compound:String(f.get('compound')).trim(),site,note:String(f.get('note')).trim()});
@@ -364,8 +396,8 @@ function vWeight(p){
   <div class="panel">
     ${stallBox(p)}
     ${statTiles(p)}
-    <div class="card"><div class="top">${rangeBtns()}<div class="seg"><button type="button" class="chip sm${ui.lvl?' on':''}" id="lvl">Drug level</button><button type="button" class="chip sm${u==='lb'?' on':''}" data-unit="lb">lb</button><button type="button" class="chip sm${u==='kg'?' on':''}" data-unit="kg">kg</button></div></div>
-      <div class="fig"><svg id="wc" role="img" aria-label="Weight over time"></svg></div>${chartKey(p)}</div>
+    <div class="card"><div class="top">${rangeBtns()}<div class="seg"><button type="button" class="chip sm${u==='lb'?' on':''}" data-unit="lb">lb</button><button type="button" class="chip sm${u==='kg'?' on':''}" data-unit="kg">kg</button></div></div>
+      <div class="fig"><svg id="wc" role="img" aria-label="Weight over time"></svg></div>${wKey(p)}</div>
     <form id="wf" style="margin-top:4px"><div class="row">
       <label>Weight (${u})<input name="w" type="number" step="any" min="0" inputmode="decimal" required></label>
       <label>Body fat % (optional)<input name="bf" type="number" step="any" min="0" max="80" inputmode="decimal"></label>
@@ -390,8 +422,7 @@ function vWeight(p){
     </details>
     ${ws.length?`<h2>Entries</h2><ul class="list">${[...ws].reverse().slice(0,40).map(w=>{const t=pd(w.at);return `<li><div class="when">${fmtD(t)}<small>${t.getFullYear()!==new Date().getFullYear()?t.getFullYear():fmtT(t)}</small></div><div><b>${wFmt(w.lb)} ${u}</b><div class="mut sm">${w.src==='health'?'Apple Health':w.src==='import'?'Imported':'Entered by hand'}${w.bf?' · '+esc(w.bf)+'% body fat':''}</div></div><button class="x" data-delw="${esc(w.id)}" aria-label="Delete weight" type="button">×</button></li>`}).join('')}</ul>${ws.length>40?'<p class="mut sm">Showing the latest 40 of '+ws.length+'.</p>':''}`:''}
   </div>`;
-  chart($('#wc'),p,{range:ui.range,lvl:ui.lvl});
-  $('#lvl').onclick=()=>{ui.lvl=!ui.lvl;vWeight(p)};
+  wChart($('#wc'),p);
   $('#wf').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);let v=parseFloat(f.get('w'));if(!(v>0))return;
     const w={id:uid(),at:f.get('at'),lb:u==='kg'?v/KG:v,src:'hand'};const bf=parseFloat(f.get('bf'));if(bf>0)w.bf=bf;
     p.weights.push(w);save();toast('Weight added')};
