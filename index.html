@@ -578,6 +578,7 @@ function vSetup(p){
   <p class="mut">Everything for every person in one file. Keep a copy somewhere safe, or load one back to restore or to move to another phone.</p>
   <div class="seg"><button class="btn g" type="button" id="dlb">Download backup</button><button class="btn g" type="button" id="cp">Copy backup</button></div>
   <details style="margin-top:12px"><summary>Restore from a backup</summary><label>Backup file<input type="file" id="rsf" accept=".json,application/json"></label><textarea id="rs" placeholder="Or paste backup text"></textarea><p><button class="btn g" type="button" id="rsb">Restore (replaces current data)</button></p></details>
+  <p class="mut sm" style="margin-top:28px">App version: Dec 8, 1:05 PM</p>
   <h2>Remove ${esc(p.name)}</h2>
   <button class="btn g" type="button" id="delp" style="color:var(--acc)">${delArm?'Tap again to delete '+esc(p.name)+' and all their entries':'Delete this profile'}</button>`;
   $('#pf').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);
@@ -723,7 +724,7 @@ if(window.claude&&claude.use){
   claude.use('artifact').then(a=>{if(!a)return;art=a;$('#sync').textContent='Synced to your Claude account';if((S.rev||0)>(E.rev||0))pub()}).catch(()=>{});
   claude.use('downloads').then(d=>{if(d)dl=d}).catch(()=>{});
 }
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
 </body>
