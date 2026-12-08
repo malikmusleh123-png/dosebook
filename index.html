@@ -321,8 +321,8 @@ function render(){
     </svg>
     <div><div class="mut sm">${esc(p.name)} · ${esc(p.compound||'No compound set')} · every ${esc(p.every)} days</div>
       <div class="big" style="${late?'color:var(--acc)':''}">${head}</div>
-      <p class="mut sm" style="margin:6px 0 12px">${sub}</p>
-      <div class="quick">${n?`<button class="btn" type="button" id="qlog">Log ${esc(n.last.mg)} mg now</button><button class="lnk" type="button" id="jump">Other dose…</button>`:`<button class="btn" type="button" id="jump">Log a dose</button>`}</div></div>
+      <p class="mut sm" style="margin:6px 0 ${n&&n.days>0?0:12}px">${sub}</p>
+      ${!n?`<div class="quick"><button class="btn" type="button" id="jump">Log first dose</button></div>`:n.days<=0?`<div class="quick"><button class="btn" type="button" id="qlog">Log ${esc(n.last.mg)} mg now</button><button class="lnk" type="button" id="jump">Other dose…</button></div>`:''}</div>
   </section>
   ${!S.rev&&S.profiles.every(q=>!q.doses.length&&!q.weights.length)?`<div class="alert" style="margin-top:16px"><b>Moving your data in?</b><span class="sm mut">Connect Sync in the Profile tab, or pick your Dosebook backup file, to load everyone's doses and weights.</span><label style="margin-top:6px">Backup file<input type="file" id="first" accept=".json,application/json"></label></div>`:''}
   ${backupNag()}
