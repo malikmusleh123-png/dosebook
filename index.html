@@ -135,7 +135,7 @@ let E={};try{E=JSON.parse($('#data').textContent)}catch(e){}
 if(!E||!Array.isArray(E.profiles))E={v:1,rev:0,units:'lb',profiles:[{id:'p1',name:'Me',color:COLORS[0],compound:'',every:7,time:'09:00',goal:'',doses:[],weights:[]}]};
 let S=E,L=null;try{L=JSON.parse(localStorage.getItem(LK))}catch(e){}
 if(L&&Array.isArray(L.profiles)&&(L.rev||0)>(E.rev||0))S=L;
-function norm(){for(const q of S.profiles){q.doses=q.doses||[];q.weights=q.weights||[];q.checkins=q.checkins||[];q.vial=q.vial||null;if(q.height==null)q.height='';
+function norm(){S.units='lb';for(const q of S.profiles){q.doses=q.doses||[];q.weights=q.weights||[];q.checkins=q.checkins||[];q.vial=q.vial||null;if(q.height==null)q.height='';
   for(const d of q.doses)if(OLDSITE[d.site])d.site=OLDSITE[d.site]}}
 norm();
 let ui={tab:'home',pid:S.profiles[0]?.id,range:90,lvl:true};try{Object.assign(ui,JSON.parse(localStorage.getItem(UK))||{})}catch(e){}
@@ -426,7 +426,7 @@ function vWeight(p){
   <div class="panel">
     ${stallBox(p)}
     ${statTiles(p)}
-    <div class="card"><div class="top">${rangeBtns()}<div class="seg"><button type="button" class="chip sm${u==='lb'?' on':''}" data-unit="lb">lb</button><button type="button" class="chip sm${u==='kg'?' on':''}" data-unit="kg">kg</button></div></div>
+    <div class="card"><div class="top">${rangeBtns()}</div>
       <div class="fig"><svg id="wc" role="img" aria-label="Weight over time"></svg></div>${wKey(p)}</div>
     <form id="wf" style="margin-top:4px"><div class="row">
       <label>Weight (${u})<input name="w" type="number" step="any" min="0" inputmode="decimal" required></label>
@@ -552,7 +552,7 @@ function vSetup(p){
       <label>Dose every (days)<input name="every" type="number" min="1" max="60" value="${esc(p.every)}" required></label>
       <label>Reminder time<input name="time" type="time" value="${esc(p.time||'09:00')}"></label>
       <label>Goal weight (lb)<input name="goal" type="number" step="any" value="${esc(p.goal)}"></label>
-      <label>Height (inches)<input name="height" type="number" step="any" min="36" max="96" value="${esc(p.height)}" placeholder="e.g. 71"></label>
+      <label>Height<span style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><span style="position:relative"><input name="hft" type="number" min="3" max="8" inputmode="numeric" value="${+p.height>0?Math.floor(+p.height/12):''}" placeholder="5" aria-label="Feet" style="padding-right:30px"><span class="mut sm" style="position:absolute;right:10px;top:12px">ft</span></span><span style="position:relative"><input name="hin" type="number" min="0" max="11.5" step="any" inputmode="decimal" value="${+p.height>0?Math.round((+p.height%12)*10)/10:''}" placeholder="11" aria-label="Inches" style="padding-right:30px"><span class="mut sm" style="position:absolute;right:10px;top:12px">in</span></span></span></label>
     </div>
     <label>Colour<div class="seg">${COLORS.map(c=>`<label style="display:flex;align-items:center;gap:6px"><input type="radio" name="color" value="${c}" ${p.color===c?'checked':''} style="width:22px;min-height:22px;accent-color:${c}"><i style="width:22px;height:22px;border-radius:50%;background:${c};display:inline-block"></i></label>`).join('')}</div></label>
     <div><button class="btn" type="submit">Save profile</button></div>
@@ -581,7 +581,7 @@ function vSetup(p){
   <h2>Remove ${esc(p.name)}</h2>
   <button class="btn g" type="button" id="delp" style="color:var(--acc)">${delArm?'Tap again to delete '+esc(p.name)+' and all their entries':'Delete this profile'}</button>`;
   $('#pf').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);
-    Object.assign(p,{name:String(f.get('name')).trim()||p.name,compound:String(f.get('compound')).trim(),every:Math.max(1,+f.get('every')||7),time:f.get('time')||'09:00',goal:f.get('goal'),height:f.get('height'),color:f.get('color')||p.color});save();toast('Profile saved')};
+    Object.assign(p,{name:String(f.get('name')).trim()||p.name,compound:String(f.get('compound')).trim(),every:Math.max(1,+f.get('every')||7),time:f.get('time')||'09:00',goal:f.get('goal'),height:(+f.get('hft')>0?String(+f.get('hft')*12+(+f.get('hin')||0)):''),color:f.get('color')||p.color});save();toast('Profile saved')};
   $('#vf').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const mg=parseFloat(f.get('mg')),ml=parseFloat(f.get('ml')),life=parseInt(f.get('life'))||30;
     p.vial=mg>0?{mg:String(mg),ml:ml>0?String(ml):'',opened:f.get('opened')||today(),life}:null;save();toast(p.vial?'Vial saved':'Vial tracking off')};
   syncWire();
