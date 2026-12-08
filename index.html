@@ -24,7 +24,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
-.wrap{max-width:760px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) max(4vw,14px,env(safe-area-inset-right)) calc(80px + env(safe-area-inset-bottom)) max(4vw,14px,env(safe-area-inset-left))}
+.wrap{max-width:760px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) max(4vw,14px,env(safe-area-inset-right)) calc(110px + env(safe-area-inset-bottom)) max(4vw,14px,env(safe-area-inset-left))}
 h1{font-size:34px;line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em}
 h2{font-size:20px;margin:28px 0 10px;font-weight:700}
 h3{font-size:17px;margin:0 0 6px;font-weight:700}
@@ -42,9 +42,17 @@ h3{font-size:17px;margin:0 0 6px;font-weight:700}
 .btn{border:0;border-radius:12px;padding:11px 18px;min-height:44px;font:700 16px Figtree,sans-serif;cursor:pointer;background:var(--acc);color:#fff}
 .btn.g{background:none;color:var(--ink);border:1.5px solid var(--line)}
 .btn:focus-visible,.chip:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.tab:focus-visible,.opt:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-.tabs{display:flex;border-bottom:1.5px solid var(--line);margin-top:22px;gap:2px;overflow-x:auto;scrollbar-width:none}
-.tab{background:none;border:0;color:var(--mut);font:700 16px Figtree,sans-serif;padding:12px 12px;min-height:44px;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1.5px;flex:none}
-.tab.on{color:var(--ink);border-color:var(--acc)}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom))}
+.tabs-in{max-width:760px;margin:0 auto;display:contents}
+.view-top{margin-top:22px}
+li.ed{cursor:pointer}li.ed:active{background:var(--card)}
+#sheet{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center}
+#sheet.on{display:flex}
+#sheet .in{background:var(--bg);width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:20px max(18px,env(safe-area-inset-left)) calc(20px + env(safe-area-inset-bottom));display:grid;gap:12px;max-height:90vh;overflow:auto}
+.quick{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.lnk{background:none;border:0;color:var(--blue);font:600 15px Figtree,sans-serif;min-height:44px;cursor:pointer;padding:0 6px}
+.tab{background:none;border:0;color:var(--mut);font:700 12px Figtree,sans-serif;padding:6px 2px;min-height:52px;cursor:pointer;display:grid;justify-items:center;gap:3px;border-radius:12px}.tab svg{width:24px;height:24px}
+.tab.on{color:var(--acc)}
 form,.panel{display:grid;gap:14px;margin-top:18px}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 label{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--mut)}
@@ -81,10 +89,10 @@ code{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding
 .note{font-size:14px;color:var(--mut);border-left:3px solid var(--line);padding-left:10px}
 .key{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut)}.key i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
 .bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--pc,var(--acc))}
-#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;display:none;gap:12px;align-items:center;font-weight:600;z-index:9;max-width:92vw}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;display:none;gap:12px;align-items:center;font-weight:600;z-index:9;max-width:92vw}
 #toast button{background:none;border:0;color:var(--acc);font:800 15px Figtree,sans-serif;cursor:pointer;min-height:36px}
 .empty{padding:22px;text-align:center;color:var(--mut);background:var(--card);border-radius:14px}
-@media(max-width:600px){.tab{padding:12px 8px;font-size:15px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats>:last-child:nth-child(odd){grid-column:1/-1}.label{grid-template-columns:auto minmax(0,1fr);gap:14px;padding:16px}.ring{width:96px;height:96px}.big{font-size:30px}.map{grid-template-columns:110px minmax(0,1fr)}.map svg{width:110px}.list li{grid-template-columns:74px minmax(0,1fr) auto}.qs{grid-template-columns:58px repeat(3,minmax(0,1fr))}.opt{font-size:14px}}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats>:last-child:nth-child(odd){grid-column:1/-1}.label{grid-template-columns:auto minmax(0,1fr);gap:14px;padding:16px}.ring{width:96px;height:96px}.big{font-size:30px}.map{grid-template-columns:110px minmax(0,1fr)}.map svg{width:110px}.list li{grid-template-columns:74px minmax(0,1fr) auto}.qs{grid-template-columns:58px repeat(3,minmax(0,1fr))}.opt{font-size:14px}}
 @media(prefers-reduced-motion:no-preference){.ring circle.p{transition:stroke-dashoffset .6s ease}}
 </style>
 <script type="application/json" id="data" data-k>{"v":1,"rev":0,"units":"lb","profiles":[{"id":"p1","name":"Me","color":"#ff5a36","compound":"","every":7,"time":"09:00","goal":"","height":"","doses":[],"weights":[],"checkins":[],"vial":null}]}</script>
@@ -96,6 +104,7 @@ code{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding
   <div id="app"></div>
   <p class="note" style="margin-top:36px">A personal log only. It records what you enter and does not suggest doses. Drug levels are rough estimates from published half-lives, not measurements. Talk to your prescriber about dosing.</p>
 </div>
+<div id="sheet" data-k><div class="in" id="sheetin"></div></div>
 <div id="toast" data-k><span id="tmsg"></span><button id="tundo" type="button">Undo</button></div>
 <script data-k>
 {
@@ -293,6 +302,7 @@ function render(){
   else{const d=n.days;head=d>1?`In ${d} days`:d===1?'Tomorrow':d===0?'Due today':`${-d} day${d<-1?'s':''} overdue`;
     sub=`${n.due.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}. Last: ${esc(n.last.mg)} mg, ${fmtD(n.l)}${n.last.site?', '+esc(siteName(n.last.site)).toLowerCase():''}.`}
   const late=n&&n.days<0;
+  const IC={home:'<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',doses:'<path d="M15 3l6 6M18 6l-9 9-3 1 1-3 9-9M6 18l-3 3M10 10l4 4"/>',weight:'<path d="M3 17l5-5 4 3 8-8M15 7h5v5"/>',setup:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'};
   const tabs=[['home','Overview'],['doses','Doses'],['weight','Weight'],['setup','Profile']];
   $('#app').innerHTML=`
   <section class="label" style="--pc:${esc(p.color)}">
@@ -305,11 +315,16 @@ function render(){
     <div><div class="mut sm">${esc(p.name)} · ${esc(p.compound||'No compound set')} · every ${esc(p.every)} days</div>
       <div class="big" style="${late?'color:var(--acc)':''}">${head}</div>
       <p class="mut sm" style="margin:6px 0 12px">${sub}</p>
-      <button class="btn" type="button" id="jump">Log a dose</button></div>
+      <div class="quick">${n?`<button class="btn" type="button" id="qlog">Log ${esc(n.last.mg)} mg now</button><button class="lnk" type="button" id="jump">Other dose…</button>`:`<button class="btn" type="button" id="jump">Log a dose</button>`}</div></div>
   </section>
   ${!S.rev&&S.profiles.every(q=>!q.doses.length&&!q.weights.length)?`<div class="alert" style="margin-top:16px"><b>Moving your data in?</b><span class="sm mut">Pick your Dosebook backup file to load everyone's doses and weights.</span><label style="margin-top:6px">Backup file<input type="file" id="first" accept=".json,application/json"></label></div>`:''}
-  <nav class="tabs">${tabs.map(t=>`<button class="tab${ui.tab===t[0]?' on':''}" data-tab="${t[0]}" type="button">${t[1]}</button>`).join('')}</nav>
-  <div id="view"></div>`;
+  ${backupNag()}
+  <div id="view" class="view-top"></div>
+  <nav class="tabs" aria-label="Sections">${tabs.map(t=>`<button class="tab${ui.tab===t[0]?' on':''}" data-tab="${t[0]}" type="button" aria-current="${ui.tab===t[0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[t[0]]}</svg>${t[1]}</button>`).join('')}</nav>`;
+  $('#bkn')&&($('#bkn').onclick=doBackup);
+  $('#qlog')&&($('#qlog').onclick=()=>{const l=n.last,sd=l.site?(SITES.find(x=>x[0]!==l.site)||[null])[0]:null;
+    const d={id:uid(),at:stamp(new Date()),mg:l.mg,compound:l.compound,site:sd,note:''};p.doses.push(d);save();
+    toast(`Logged ${l.mg} mg${sd?', '+siteName(sd).toLowerCase():''}`,()=>{p.doses=p.doses.filter(x=>x!==d);save()})});
   $('#first')&&($('#first').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const n=JSON.parse(await f.text());if(!Array.isArray(n.profiles))throw 0;S=n;norm();ui.pid=S.profiles[0]?.id;save();toast('Backup loaded')}catch(x){toast('That is not a Dosebook backup')}});
   ({home:vHome,doses:vDoses,weight:vWeight,setup:vSetup})[ui.tab](p);
 }
@@ -378,8 +393,8 @@ function vDoses(p){
     <datalist id="cl">${COMPOUNDS.map(c=>`<option value="${c}">`).join('')}</datalist>
   </form>
   ${p.doses.length?`<h2>Medication level</h2><div class="top" style="margin-bottom:10px">${rangeBtns()}</div>${lBlock(p)}`:''}
-  <h2>Dose history <span class="mut sm">${p.doses.length} doses</span></h2>
-  ${cy.length?`<ul class="list">${show.map(c=>{const d=c.d,t=pd(d.at);return `<li><div class="when">${fmtD(t)}<small>${t.getFullYear()!==new Date().getFullYear()?t.getFullYear()+' · ':''}${fmtT(t)}</small></div>
+  <h2>Dose history <span class="mut sm">${p.doses.length} doses · tap one to edit</span></h2>
+  ${cy.length?`<ul class="list">${show.map(c=>{const d=c.d,t=pd(d.at);return `<li class="ed" data-editd="${esc(d.id)}"><div class="when">${fmtD(t)}<small>${t.getFullYear()!==new Date().getFullYear()?t.getFullYear()+' · ':''}${fmtT(t)}</small></div>
     <div><b>#${c.n} · ${esc(d.compound)} ${esc(d.mg)} mg</b>${c.live?' <span class="sm" style="color:var(--acc);font-weight:700">current</span>':''}<div class="mut sm">${esc(siteName(d.site))}${c.delta!=null?` · <span class="${c.delta<0?'dn':'up'}">${sgn(wU(c.delta))} ${S.units}</span> this cycle`:''}${d.note?' · '+esc(d.note):''}</div></div>
     <button class="x" data-deld="${esc(d.id)}" aria-label="Delete dose" type="button">×</button></li>`}).join('')}</ul>
     ${cy.length>10?`<p><button class="btn g" type="button" id="more">${ui.allDoses?'Show fewer':'Show all '+cy.length}</button></p>`:''}`:'<div class="empty">No doses logged for '+esc(p.name)+' yet.</div>'}`;
@@ -403,7 +418,8 @@ function vWeight(p){
       <label>Body fat % (optional)<input name="bf" type="number" step="any" min="0" max="80" inputmode="decimal"></label>
       <label>Date and time<input name="at" type="datetime-local" value="${stamp(new Date())}" required></label></div>
       <div><button class="btn" type="submit">Add weight</button></div></form>
-    <details id="hk"><summary>Import from Apple Health or another app</summary>
+    <div class="card quick" style="justify-content:space-between"><div><b>Apple Health</b><div class="mut sm">Run the “Weight to Dosebook” shortcut, then tap the button.</div></div><button class="btn" type="button" id="hkp">Import from Health</button></div>
+    <details id="hk"><summary>Paste, pick a file, or set up the shortcut</summary>
       <p>Run the “Weight to Dosebook” shortcut on your iPhone, then paste here. Any text with a date and a weight on each line works, as do WeightSnap exports.</p>
       <textarea id="hkt" placeholder="2026-12-08 07:12, 158.4, lb"></textarea>
       <label>Or pick a file<input type="file" id="hkf" accept=".json,.txt,.csv,application/json,text/plain,text/csv"></label>
@@ -420,13 +436,16 @@ function vWeight(p){
       </ol>
       <p class="note">Weights go to the profile you have selected (${esc(p.name)}).</p>
     </details>
-    ${ws.length?`<h2>Entries</h2><ul class="list">${[...ws].reverse().slice(0,40).map(w=>{const t=pd(w.at);return `<li><div class="when">${fmtD(t)}<small>${t.getFullYear()!==new Date().getFullYear()?t.getFullYear():fmtT(t)}</small></div><div><b>${wFmt(w.lb)} ${u}</b><div class="mut sm">${w.src==='health'?'Apple Health':w.src==='import'?'Imported':'Entered by hand'}${w.bf?' · '+esc(w.bf)+'% body fat':''}</div></div><button class="x" data-delw="${esc(w.id)}" aria-label="Delete weight" type="button">×</button></li>`}).join('')}</ul>${ws.length>40?'<p class="mut sm">Showing the latest 40 of '+ws.length+'.</p>':''}`:''}
+    ${ws.length?`<h2>Entries <span class="mut sm">tap one to edit</span></h2><ul class="list">${[...ws].reverse().slice(0,40).map(w=>{const t=pd(w.at);return `<li class="ed" data-editw="${esc(w.id)}"><div class="when">${fmtD(t)}<small>${t.getFullYear()!==new Date().getFullYear()?t.getFullYear():fmtT(t)}</small></div><div><b>${wFmt(w.lb)} ${u}</b><div class="mut sm">${w.src==='health'?'Apple Health':w.src==='import'?'Imported':'Entered by hand'}${w.bf?' · '+esc(w.bf)+'% body fat':''}</div></div><button class="x" data-delw="${esc(w.id)}" aria-label="Delete weight" type="button">×</button></li>`}).join('')}</ul>${ws.length>40?'<p class="mut sm">Showing the latest 40 of '+ws.length+'.</p>':''}`:''}
   </div>`;
   wChart($('#wc'),p);
   $('#wf').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);let v=parseFloat(f.get('w'));if(!(v>0))return;
     const w={id:uid(),at:f.get('at'),lb:u==='kg'?v/KG:v,src:'hand'};const bf=parseFloat(f.get('bf'));if(bf>0)w.bf=bf;
     p.weights.push(w);save();toast('Weight added')};
   $('#hkf').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#hkt').value=await f.text();$('#hki').click()};
+  $('#hkp').onclick=async()=>{let txt='';try{txt=await navigator.clipboard.readText()}catch(e){}
+    if(!txt.trim()){$('#hk').open=true;$('#hkt').focus();toast('Paste the weights into the box below');return}
+    const r=parseHealth(txt,p);if(r.added)save();toast(r.added?`${r.added} weight${r.added===1?'':'s'} imported${r.dup?`, ${r.dup} already there`:''}`:(r.dup?'All up to date':'No weights found on the clipboard'))};
   $('#hki').onclick=()=>{const r=parseHealth($('#hkt').value,p);if(r.added)save();
     toast(r.doses!=null?`${r.doses} doses and ${r.added-r.doses} weights imported`+(r.dup?`, ${r.dup} already there`:''):`${r.added} weight${r.added===1?'':'s'} imported${r.dup?`, ${r.dup} already there`:''}${r.bad?`, ${r.bad} lines skipped`:''}`);};
 }
@@ -549,8 +568,8 @@ function vSetup(p){
     const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Dosebook//EN','BEGIN:VEVENT',`UID:${uid()}@dosebook`,`DTSTAMP:${t(new Date())}`,`DTSTART:${t(start)}`,`DTEND:${t(end)}`,`RRULE:FREQ=DAILY;INTERVAL=${+p.every||7}`,`SUMMARY:${p.name}: ${p.compound} dose`.replace(/[,;]/g,' '),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Dose reminder','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
     fileOut(`${p.name}-dose-reminder.ics`,ics,'text/calendar')};
   const bk=()=>JSON.stringify(S);
-  $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(bk());toast('Backup copied')}catch(e){toast('Copy was blocked here; use Download')}};
-  $('#dlb').onclick=()=>fileOut(`dosebook-backup-${today()}.json`,bk(),'application/json');
+  $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(bk());S.lastBackup=Date.now();save();toast('Backup copied')}catch(e){toast('Copy was blocked here; use Download')}};
+  $('#dlb').onclick=doBackup;
   $('#rsf').onchange=async e=>{const f=e.target.files[0];if(f)$('#rs').value=await f.text()};
   $('#rsb').onclick=()=>{try{const n=JSON.parse($('#rs').value);if(!Array.isArray(n.profiles))throw 0;const old=S;S=n;norm();ui.pid=S.profiles[0]?.id;save();toast('Backup restored',()=>{S=old;save()})}catch(e){toast('That is not a Dosebook backup')}};
   $('#delp').onclick=()=>{if(!delArm){delArm=true;vSetup(p);return}delArm=false;const i=S.profiles.indexOf(p);S.profiles.splice(i,1);ui.tab='home';save();
@@ -558,20 +577,57 @@ function vSetup(p){
 }
 
 async function fileOut(name,text,type){
-  if(dl){try{await dl.save({filename:name,data:new Blob([text],{type})});return}catch(e){toast('Download was declined or blocked');return}}
+  if(dl){try{await dl.save({filename:name,data:new Blob([text],{type})});return true}catch(e){toast('Download was declined or blocked');return false}}
   const f=new File([text],name,{type});
-  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e&&e.name==='AbortError')return}}
-  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;document.body.appendChild(a);a.click();a.remove();
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return true}catch(e){if(e&&e.name==='AbortError')return false}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;document.body.appendChild(a);a.click();a.remove();return true;
+}
+
+function doBackup(){fileOut(`dosebook-backup-${today()}.json`,JSON.stringify(S),'application/json').then(ok=>{if(ok){S.lastBackup=Date.now();save()}})}
+function backupNag(){
+  if(window.claude)return '';const has=S.profiles.some(q=>q.doses.length||q.weights.length);if(!has)return '';
+  const age=S.lastBackup?Math.floor((Date.now()-S.lastBackup)/864e5):null;if(age!==null&&age<14)return '';
+  return `<div class="alert warn" style="margin-top:16px"><b>${age===null?'No backup yet':`Last backup ${age} days ago`}</b><span class="sm">Your data lives only on this phone. Save a copy to Files or iCloud Drive.</span><div><button class="btn g" type="button" id="bkn" style="margin-top:6px">Back up now</button></div></div>`;
+}
+function sheet(html,wire){const sh=$('#sheet');$('#sheetin').innerHTML=html;sh.classList.add('on');wire($('#sheetin'));}
+const closeSheet=()=>$('#sheet').classList.remove('on');
+$('#sheet').onclick=e=>{if(e.target.id==='sheet')closeSheet()};
+function editDose(p,d){
+  sheet(`<h3>Edit dose</h3>
+    <div class="row"><label>Compound<input id="ec" value="${esc(d.compound)}"></label><label>Dose (mg)<input id="em" type="number" step="any" min="0" inputmode="decimal" value="${esc(d.mg)}"></label></div>
+    <label>Date and time<input id="ea" type="datetime-local" value="${esc(d.at)}"></label>
+    <label>Side<select id="es"><option value="">No side</option>${SITES.map(x=>`<option value="${x[0]}" ${d.site===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select></label>
+    <label>Note<input id="en" value="${esc(d.note||'')}"></label>
+    <div class="quick"><button class="btn" type="button" id="esv">Save</button><button class="btn g" type="button" id="ecx">Cancel</button><button class="lnk" type="button" id="edl" style="color:var(--acc);margin-left:auto">Delete</button></div>`,el=>{
+    el.querySelector('#ecx').onclick=closeSheet;
+    el.querySelector('#esv').onclick=()=>{const mg=parseFloat(el.querySelector('#em').value),at=el.querySelector('#ea').value;if(!(mg>=0)||!at)return;
+      Object.assign(d,{compound:el.querySelector('#ec').value.trim()||d.compound,mg:String(mg),at,site:el.querySelector('#es').value||null,note:el.querySelector('#en').value.trim()});closeSheet();save();toast('Dose updated')};
+    el.querySelector('#edl').onclick=()=>{const i=p.doses.indexOf(d);p.doses.splice(i,1);closeSheet();save();toast('Dose deleted',()=>{p.doses.splice(i,0,d);save()})};
+  });
+}
+function editWeight(p,w){
+  const u=S.units;
+  sheet(`<h3>Edit weight</h3>
+    <div class="row"><label>Weight (${u})<input id="ew" type="number" step="any" min="0" inputmode="decimal" value="${wFmt(w.lb)}"></label><label>Body fat %<input id="eb" type="number" step="any" min="0" max="80" value="${esc(w.bf||'')}"></label></div>
+    <label>Date and time<input id="ea" type="datetime-local" value="${esc(w.at)}"></label>
+    <div class="quick"><button class="btn" type="button" id="esv">Save</button><button class="btn g" type="button" id="ecx">Cancel</button><button class="lnk" type="button" id="edl" style="color:var(--acc);margin-left:auto">Delete</button></div>`,el=>{
+    el.querySelector('#ecx').onclick=closeSheet;
+    el.querySelector('#esv').onclick=()=>{const v=parseFloat(el.querySelector('#ew').value),at=el.querySelector('#ea').value;if(!(v>0)||!at)return;
+      const bf=parseFloat(el.querySelector('#eb').value);const lb=u==='kg'?v/KG:v;if(Math.abs(wU(w.lb)-v)>=0.05)w.lb=Math.round(lb*100)/100;w.at=at;if(bf>0)w.bf=bf;else delete w.bf;closeSheet();save();toast('Weight updated')};
+    el.querySelector('#edl').onclick=()=>{const i=p.weights.indexOf(w);p.weights.splice(i,1);closeSheet();save();toast('Weight deleted',()=>{p.weights.splice(i,0,w);save()})};
+  });
 }
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-pid],[data-tab],[data-site],[data-deld],[data-delw],[data-delc],[data-range],[data-unit],#addp,#jump');if(!t)return;
+  const t=e.target.closest('[data-pid],[data-tab],[data-site],[data-deld],[data-delw],[data-delc],[data-range],[data-unit],#addp,#jump,[data-editd],[data-editw]');if(!t)return;
   const p=P();
+  if(t.dataset.editd){const d=p.doses.find(x=>x.id===t.dataset.editd);if(d)editDose(p,d);return}
+  if(t.dataset.editw){const w=p.weights.find(x=>x.id===t.dataset.editw);if(w)editWeight(p,w);return}
   if(t.dataset.pid){ui.pid=t.dataset.pid;site=null;delArm=false;render()}
   else if(t.id==='addp'){const q={id:uid(),name:'Person '+(S.profiles.length+1),color:COLORS[S.profiles.length%COLORS.length],compound:'',every:7,time:'09:00',goal:'',height:'',doses:[],weights:[],checkins:[],vial:null};S.profiles.push(q);ui.pid=q.id;ui.tab='setup';save()}
   else if(t.id==='jump'){ui.tab='doses';render();setTimeout(()=>$('#df [name=mg]')?.focus(),50)}
-  else if(t.dataset.tab){ui.tab=t.dataset.tab;delArm=false;render()}
+  else if(t.dataset.tab){ui.tab=t.dataset.tab;delArm=false;render();window.scrollTo(0,0)}
   else if(t.dataset.site){site=t.dataset.site;vDoses(p)}
   else if(t.dataset.range!==undefined){ui.range=+t.dataset.range;render()}
   else if(t.dataset.unit){S.units=t.dataset.unit;save()}
