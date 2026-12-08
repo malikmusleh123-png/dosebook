@@ -162,6 +162,7 @@ function save(){
   S.rev=Date.now();
   try{localStorage.setItem(LK,JSON.stringify(S))}catch(e){}
   if(art&&!ro){clearTimeout(pubT);pubT=setTimeout(pub,600)}
+  syQueue();
   render();
 }
 function toast(msg,fn){
@@ -206,10 +207,16 @@ function cycles(p){
 }
 function vialInfo(p){
   if(!p.vial||!(+p.vial.mg>0))return null;
-  const used=p.doses.filter(d=>d.at.slice(0,10)>=p.vial.opened).reduce((a,d)=>a+(+d.mg||0),0);
-  const left=Math.max(0,+p.vial.mg-used),last=dosesDesc(p)[0],per=last?+last.mg:0;
-  return {used,left,total:+p.vial.mg,doses:per>0?Math.floor(left/per+1e-9):null};
+  const v=p.vial,used=p.doses.filter(d=>d.at.slice(0,10)>=v.opened).reduce((a,d)=>a+(+d.mg||0),0);
+  const left=Math.max(0,+v.mg-used),last=dosesDesc(p)[0],per=last?+last.mg:0;
+  const ml=+v.ml>0?+v.ml:null,conc=ml?+v.mg/ml:null;
+  const exp=pd(v.opened);exp.setDate(exp.getDate()+(+v.life||30));
+  return {used,left,total:+v.mg,doses:per>0?Math.floor(left/per+1e-9):null,ml,conc,exp,daysLeft:dayDiff(exp,new Date()),per};
 }
+/* U-100 insulin syringe: 100 units = 1 mL */
+const units=(mg,vi)=>vi&&vi.conc?mg/vi.conc*100:null;
+const uFmt=u=>(Math.round(u*10)/10).toString().replace(/\.0$/,'');
+function expTxt(vi){const d=vi.daysLeft;return d<0?`Expired ${-d} day${d===-1?'':'s'} ago`:d===0?'Expires today':`Expires ${fmtD(vi.exp)} · ${d} day${d===1?'':'s'} left`}
 
 /* ---------- chart ---------- */
 function rangeFrom(){if(!ui.range)return -Infinity;const d=new Date();d.setDate(d.getDate()-ui.range);return +d}
@@ -317,7 +324,7 @@ function render(){
       <p class="mut sm" style="margin:6px 0 12px">${sub}</p>
       <div class="quick">${n?`<button class="btn" type="button" id="qlog">Log ${esc(n.last.mg)} mg now</button><button class="lnk" type="button" id="jump">Other dose…</button>`:`<button class="btn" type="button" id="jump">Log a dose</button>`}</div></div>
   </section>
-  ${!S.rev&&S.profiles.every(q=>!q.doses.length&&!q.weights.length)?`<div class="alert" style="margin-top:16px"><b>Moving your data in?</b><span class="sm mut">Pick your Dosebook backup file to load everyone's doses and weights.</span><label style="margin-top:6px">Backup file<input type="file" id="first" accept=".json,application/json"></label></div>`:''}
+  ${!S.rev&&S.profiles.every(q=>!q.doses.length&&!q.weights.length)?`<div class="alert" style="margin-top:16px"><b>Moving your data in?</b><span class="sm mut">Connect Sync in the Profile tab, or pick your Dosebook backup file, to load everyone's doses and weights.</span><label style="margin-top:6px">Backup file<input type="file" id="first" accept=".json,application/json"></label></div>`:''}
   ${backupNag()}
   <div id="view" class="view-top"></div>
   <nav class="tabs" aria-label="Sections">${tabs.map(t=>`<button class="tab${ui.tab===t[0]?' on':''}" data-tab="${t[0]}" type="button" aria-current="${ui.tab===t[0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[t[0]]}</svg>${t[1]}</button>`).join('')}</nav>`;
@@ -345,13 +352,18 @@ function statTiles(p){
     <div class="stat"><span class="mut sm">Goal</span><b style="font-size:clamp(18px,4.5vw,24px)">${goalTxt}</b><span class="mut sm">${goalSub}</span></div>
   </div>`;
 }
+function vialBox(p){const vi=vialInfo(p);if(!vi)return '';
+  if(vi.daysLeft<0)return `<div class="alert warn"><b>Vial expired ${fmtD(vi.exp)}</b><span class="sm">It was mixed ${fmtD(pd(p.vial.opened))}, past its ${esc(p.vial.life||30)}-day shelf life. Start a new vial in Profile.</span></div>`;
+  if(vi.daysLeft<=3)return `<div class="alert warn"><b>Vial expires ${vi.daysLeft===0?'today':'in '+vi.daysLeft+' day'+(vi.daysLeft===1?'':'s')}</b><span class="sm">Mixed ${fmtD(pd(p.vial.opened))}. Plan your next vial.</span></div>`;
+  if(vi.doses===0)return `<div class="alert warn"><b>Vial almost empty</b><span class="sm">${r1(vi.left)} mg left, less than one dose.</span></div>`;
+  return '';}
 function stallBox(p){const s=stall(p);return s?`<div class="alert warn"><b>Trend has been rising for ${s.days} days</b><span class="sm">Up ${r1(wU(s.rise))} ${S.units} on the smoothed trend. Worth a look at food, activity or dose timing.</span></div>`:''}
 
 function vHome(p){
   const n=nextDue(p),ds=dosesAsc(p),last=ds[ds.length-1],vi=vialInfo(p);
   const lvlNow=level(p,Date.now()),lvlDue=n?level(p,+n.due-1):0;
   $('#view').innerHTML=`<div class="panel">
-    ${stallBox(p)}
+    ${vialBox(p)}${stallBox(p)}
     ${statTiles(p)}
     <div class="top">${rangeBtns()}</div>
     ${p.weights.length?`<div class="card"><h3>Weight</h3><div class="fig"><svg id="hc" role="img" aria-label="Weight over time"></svg></div>${wKey(p)}</div>`:`<div class="empty">No weigh-ins for ${esc(p.name)} yet. Add one in the Weight tab.</div>`}
@@ -360,7 +372,9 @@ function vHome(p){
       <div class="card"><h3>Protocol</h3>${last?`<div><b>${esc(last.compound)}</b> · ${esc(last.mg)} mg every ${esc(p.every)} days</div>
         <div class="mut sm">Started ${fmtD(pd(ds[0].at))}${pd(ds[0].at).getFullYear()!==new Date().getFullYear()?' '+pd(ds[0].at).getFullYear():''} · ${ds.length} dose${ds.length===1?'':'s'} logged</div>`:'<div class="mut">No doses yet</div>'}</div>
       <div class="card"><h3>Estimated level</h3>${p.doses.length?`<div><b>${r1(lvlNow)} mg</b> in system now</div><div class="mut sm">About ${r1(lvlDue)} mg by next dose · ${half(p.compound)}-day half-life</div>`:'<div class="mut">Log doses to see this</div>'}</div>
-      <div class="card"><h3>Vial / pen</h3>${vi?`<div><b>${r1(vi.left)} mg</b> left of ${esc(vi.total)} mg</div><div class="bar" style="margin:8px 0;--pc:${esc(p.color)}"><i style="width:${Math.round(vi.left/vi.total*100)}%"></i></div><div class="mut sm">${vi.doses!=null?`About ${vi.doses} dose${vi.doses===1?'':'s'} at ${esc(last.mg)} mg`:''}</div>`:'<div class="mut sm">Add your current vial in Profile to track what\'s left.</div>'}</div>
+      <div class="card"><h3>Vial</h3>${vi?`<div><b>${r1(vi.left)} mg</b> left of ${esc(vi.total)} mg</div><div class="bar" style="margin:8px 0;--pc:${esc(p.color)}"><i style="width:${Math.round(vi.left/vi.total*100)}%"></i></div>
+        <div class="sm">${vi.doses!=null?(vi.doses?`About ${vi.doses} dose${vi.doses===1?'':'s'} at ${esc(last.mg)} mg`:'Less than one dose left'):''}${vi.conc&&vi.per?` · <b>${uFmt(units(vi.per,vi))} units</b> each`:''}</div>
+        <div class="sm ${vi.daysLeft<=3?'up':'mut'}" style="${vi.daysLeft<=3?'font-weight:700':''}">${expTxt(vi)}</div>`:'<div class="mut sm">Add your vial in Profile to track mg left, syringe units and shelf life.</div>'}</div>
     </div>
   </div>`;
   if(p.weights.length)wChart($('#hc'),p);if(p.doses.length)lChart($('#lc'),p);
@@ -376,7 +390,7 @@ function vDoses(p){
   <form id="df">
     <div class="row">
       <label>Compound<input name="compound" list="cl" value="${esc(last?last.compound:p.compound)}" required></label>
-      <label>Dose (mg)<input name="mg" type="number" step="any" min="0" inputmode="decimal" value="${esc(last?last.mg:'')}" required></label>
+      <label>Dose (mg)<input name="mg" id="dmg" type="number" step="any" min="0" inputmode="decimal" value="${esc(last?last.mg:'')}" required><span class="sm" id="dun" style="color:var(--ink)"></span></label>
       <label>Date and time<input name="at" type="datetime-local" value="${stamp(new Date())}" required></label>
     </div>
     <div class="map">
@@ -399,6 +413,7 @@ function vDoses(p){
     <button class="x" data-deld="${esc(d.id)}" aria-label="Delete dose" type="button">×</button></li>`}).join('')}</ul>
     ${cy.length>10?`<p><button class="btn g" type="button" id="more">${ui.allDoses?'Show fewer':'Show all '+cy.length}</button></p>`:''}`:'<div class="empty">No doses logged for '+esc(p.name)+' yet.</div>'}`;
   if(p.doses.length)lChart($('#lc'),p);
+  {const vi=vialInfo(p),f=()=>{const u=units(parseFloat($('#dmg').value),vi);$('#dun').textContent=u>0?`= ${uFmt(u)} units on a U-100 syringe`:''};if(vi&&vi.conc){$('#dmg').oninput=f;f()}}
   $('#more')&&($('#more').onclick=()=>{ui.allDoses=!ui.allDoses;vDoses(p)});
   $('#df').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const mg=parseFloat(f.get('mg'));if(!(mg>=0))return;
     p.doses.push({id:uid(),at:f.get('at'),mg:String(mg),compound:String(f.get('compound')).trim(),site,note:String(f.get('note')).trim()});
@@ -543,12 +558,19 @@ function vSetup(p){
     <div><button class="btn" type="submit">Save profile</button></div>
     <datalist id="cl2">${COMPOUNDS.map(c=>`<option value="${c}">`).join('')}</datalist>
   </form>
-  <h2>Vial or pen</h2>
+  <h2>Vial and syringe units</h2>
   <form id="vf" style="margin-top:0"><div class="row">
-    <label>Total mg in it<input name="mg" type="number" step="any" min="0" inputmode="decimal" value="${esc(p.vial?p.vial.mg:'')}" placeholder="e.g. 20"></label>
-    <label>Opened on<input name="opened" type="date" value="${esc(p.vial?p.vial.opened:today())}"></label>
-    <label style="align-self:end"><button class="btn g" type="submit">${p.vial?'Update vial':'Start tracking'}</button></label></div>
-    ${vi?`<p class="mut sm" style="margin:0">${r1(vi.used)} mg used, ${r1(vi.left)} mg left. Doses logged on or after the opened date count against it.</p>`:''}</form>
+    <label>mg in the vial<input name="mg" type="number" step="any" min="0" inputmode="decimal" value="${esc(p.vial?p.vial.mg:'')}" placeholder="e.g. 20"></label>
+    <label>Water added (mL)<input name="ml" type="number" step="any" min="0" inputmode="decimal" value="${esc(p.vial?p.vial.ml||'':'')}" placeholder="e.g. 2"></label>
+    <label>Mixed on<input name="opened" type="date" value="${esc(p.vial?p.vial.opened:today())}"></label>
+    <label>Shelf life (days)<input name="life" type="number" min="1" max="365" value="${esc(p.vial?p.vial.life||30:30)}"></label></div>
+    <div class="quick"><button class="btn g" type="submit">${p.vial?'Save vial':'Start tracking'}</button>${p.vial?'<button class="lnk" type="button" id="newv">Mixed a new vial today</button>':''}</div>
+    ${vi?`<div class="card" style="display:grid;gap:8px">
+      ${vi.conc?`<div><b>${r1(vi.conc)} mg per mL</b> <span class="mut sm">· 1 unit = ${(vi.conc/100).toFixed(3).replace(/0+$/,'')} mg on a U-100 syringe</span></div>
+      <div class="row" style="align-items:end"><label>Dose to convert (mg)<input id="cmg" type="number" step="any" min="0" inputmode="decimal" value="${esc(vi.per||'')}"></label><div id="cres" style="font-size:22px;font-weight:800;padding-bottom:8px"></div></div>`:'<div class="mut sm">Add the water you mixed in to see syringe units.</div>'}
+      <div class="sm">${r1(vi.used)} mg used, <b>${r1(vi.left)} mg left</b>${vi.doses!=null?(vi.doses?`, about ${vi.doses} dose${vi.doses===1?'':'s'}`:', less than one dose'):''}. Doses logged on or after the mix date count against it.</div>
+      <div class="sm ${vi.daysLeft<=3?'up':''}" style="font-weight:700">${expTxt(vi)}</div></div>`:''}</form>
+  ${syncBlock()}
   <h2>Dose reminders</h2>
   <p class="mut">Adds a repeating event with an alert to your phone's calendar, starting from ${esc(p.name)}'s next due date. Re-add it if the schedule changes.</p>
   <button class="btn g" type="button" id="ics">Add reminder to Calendar</button>
@@ -560,8 +582,11 @@ function vSetup(p){
   <button class="btn g" type="button" id="delp" style="color:var(--acc)">${delArm?'Tap again to delete '+esc(p.name)+' and all their entries':'Delete this profile'}</button>`;
   $('#pf').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);
     Object.assign(p,{name:String(f.get('name')).trim()||p.name,compound:String(f.get('compound')).trim(),every:Math.max(1,+f.get('every')||7),time:f.get('time')||'09:00',goal:f.get('goal'),height:f.get('height'),color:f.get('color')||p.color});save();toast('Profile saved')};
-  $('#vf').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const mg=parseFloat(f.get('mg'));
-    p.vial=mg>0?{mg:String(mg),opened:f.get('opened')||today()}:null;save();toast(p.vial?'Vial saved':'Vial tracking off')};
+  $('#vf').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const mg=parseFloat(f.get('mg')),ml=parseFloat(f.get('ml')),life=parseInt(f.get('life'))||30;
+    p.vial=mg>0?{mg:String(mg),ml:ml>0?String(ml):'',opened:f.get('opened')||today(),life}:null;save();toast(p.vial?'Vial saved':'Vial tracking off')};
+  syncWire();
+  $('#newv')&&($('#newv').onclick=()=>{const old=p.vial;p.vial=Object.assign({},old,{opened:today()});save();toast('New vial started today',()=>{p.vial=old;save()})});
+  {const vi2=vialInfo(p),c=$('#cmg');if(c&&vi2&&vi2.conc){const f=()=>{const u=units(parseFloat(c.value),vi2);$('#cres').textContent=u>0?`${uFmt(u)} units`:''};c.oninput=f;f()}}
   $('#ics').onclick=()=>{const n=nextDue(p);const start=n?n.due:new Date();const [h,mi]=(p.time||'09:00').split(':');start.setHours(+h,+mi,0,0);
     const t=d=>`${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
     const end=new Date(start.getTime()+15*6e4);
@@ -585,7 +610,7 @@ async function fileOut(name,text,type){
 
 function doBackup(){fileOut(`dosebook-backup-${today()}.json`,JSON.stringify(S),'application/json').then(ok=>{if(ok){S.lastBackup=Date.now();save()}})}
 function backupNag(){
-  if(window.claude)return '';const has=S.profiles.some(q=>q.doses.length||q.weights.length);if(!has)return '';
+  if(window.claude||syOn())return '';const has=S.profiles.some(q=>q.doses.length||q.weights.length);if(!has)return '';
   const age=S.lastBackup?Math.floor((Date.now()-S.lastBackup)/864e5):null;if(age!==null&&age<14)return '';
   return `<div class="alert warn" style="margin-top:16px"><b>${age===null?'No backup yet':`Last backup ${age} days ago`}</b><span class="sm">Your data lives only on this phone. Save a copy to Files or iCloud Drive.</span><div><button class="btn g" type="button" id="bkn" style="margin-top:6px">Back up now</button></div></div>`;
 }
@@ -618,6 +643,62 @@ function editWeight(p,w){
   });
 }
 
+/* ---------- GitHub sync (home-screen app only) ---------- */
+const SK='dosebook-sync';
+let SY=null;try{SY=JSON.parse(localStorage.getItem(SK))}catch(e){}
+let syT=null,syBusy=false;
+const syOn=()=>!window.claude&&SY&&SY.token&&SY.repo;
+const b64e=t=>{const b=new TextEncoder().encode(t);let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s)};
+const b64d=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+const syUrl=()=>`https://api.github.com/repos/${SY.repo}/contents/dosebook.json`;
+const syHdr=()=>({'Authorization':'Bearer '+SY.token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
+const sySave=()=>{try{localStorage.setItem(SK,JSON.stringify(SY))}catch(e){}};
+function syStatus(t){const el=$('#sync');if(el)el.textContent=t}
+async function syPull(){
+  const r=await fetch(syUrl()+'?ref=HEAD&t='+Date.now(),{headers:syHdr(),cache:'no-store'});
+  if(r.status===404)return null;
+  if(!r.ok)throw new Error(r.status===401||r.status===403?'auth':'http '+r.status);
+  const j=await r.json();SY.sha=j.sha;sySave();return JSON.parse(b64d(j.content));
+}
+async function syPush(){
+  const body={message:'Dosebook update '+stamp(new Date()).replace('T',' '),content:b64e(JSON.stringify(S))};if(SY.sha)body.sha=SY.sha;
+  const r=await fetch(syUrl(),{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},syHdr()),body:JSON.stringify(body)});
+  if(r.status===409||r.status===422){const remote=await syPull();if(remote&&(remote.rev||0)>(S.rev||0)){S=remote;norm();render();return 'pulled'}return syPush()}
+  if(!r.ok)throw new Error(r.status===401||r.status===403?'auth':'http '+r.status);
+  const j=await r.json();SY.sha=j.content.sha;sySave();return 'pushed';
+}
+async function sync(){
+  if(!syOn()||syBusy)return;syBusy=true;syStatus('Syncing…');
+  try{
+    const remote=await syPull();
+    if(remote&&Array.isArray(remote.profiles)&&(remote.rev||0)>(S.rev||0)){S=remote;norm();try{localStorage.setItem(LK,JSON.stringify(S))}catch(e){}render()}
+    else if(!remote||(S.rev||0)>(remote.rev||0))await syPush();
+    syStatus('Synced · '+fmtT(new Date()));
+  }catch(e){syStatus(e.message==='auth'?'Sync: token rejected':navigator.onLine===false?'Offline · saved on phone':'Sync failed · saved on phone')}
+  syBusy=false;
+}
+function syQueue(){if(!syOn())return;clearTimeout(syT);syT=setTimeout(async()=>{if(syBusy){syQueue();return}syBusy=true;syStatus('Syncing…');try{await syPush();syStatus('Synced · '+fmtT(new Date()))}catch(e){syStatus(e.message==='auth'?'Sync: token rejected':'Sync failed · saved on phone')}syBusy=false},1200)}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
+function syncBlock(){
+  if(window.claude)return `<h2>Sync</h2><p class="mut">This copy syncs through your Claude account. The home-screen app syncs through your private GitHub repo.</p>`;
+  return `<h2>Sync across devices</h2>${syOn()?`<div class="card" style="display:grid;gap:8px"><div><b>Connected</b> to <code>${esc(SY.repo)}</code></div><div class="mut sm">Every change saves there automatically, and the app checks for changes each time you open it.</div><div class="quick"><button class="btn g" type="button" id="synow">Sync now</button><button class="lnk" type="button" id="syoff" style="color:var(--acc)">Disconnect this device</button></div></div>`:
+  `<p class="mut">Saves everything to your private GitHub repo so every device stays in sync. Paste the token you made, once per device. It stays on this device and isn't included in backups.</p>
+  <form id="syf" style="margin-top:0"><div class="row"><label>Private repo<input name="repo" value="${esc((SY&&SY.repo)||'malikmusleh123-png/dosebook-data')}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+  <label>Token<input name="token" type="password" placeholder="github_pat_…" autocomplete="off" required></label></div>
+  <div><button class="btn" type="submit">Connect</button></div></form>`}`;
+}
+function syncWire(){
+  $('#synow')&&($('#synow').onclick=()=>sync());
+  $('#syoff')&&($('#syoff').onclick=()=>{SY=null;try{localStorage.removeItem(SK)}catch(e){}syStatus('Saved on this device');render();toast('Sync disconnected on this device')});
+  $('#syf')&&($('#syf').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);SY={repo:String(f.get('repo')).trim().replace(/^https:\/\/github.com\//,'').replace(/\/$/,''),token:String(f.get('token')).trim(),sha:null};
+    syStatus('Connecting…');
+    try{const remote=await syPull();
+      if(remote&&Array.isArray(remote.profiles)&&(remote.rev||0)>(S.rev||0)){S=remote;norm();try{localStorage.setItem(LK,JSON.stringify(S))}catch(x){}sySave();render();toast('Connected. Loaded your data from GitHub')}
+      else{sySave();await syPush();render();toast('Connected. Your data is saved to GitHub')}
+      syStatus('Synced · '+fmtT(new Date()));
+    }catch(x){SY=null;syStatus('Saved on this device');toast(x.message==='auth'?'GitHub rejected that token. Check it can read and write the repo.':'Could not reach that repo. Check the name.')}});
+}
+
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-pid],[data-tab],[data-site],[data-deld],[data-delw],[data-delc],[data-range],[data-unit],#addp,#jump,[data-editd],[data-editw]');if(!t)return;
@@ -637,6 +718,7 @@ document.addEventListener('click',e=>{
 });
 
 render();
+sync();
 if(window.claude&&claude.use){
   claude.use('artifact').then(a=>{if(!a)return;art=a;$('#sync').textContent='Synced to your Claude account';if((S.rev||0)>(E.rev||0))pub()}).catch(()=>{});
   claude.use('downloads').then(d=>{if(d)dl=d}).catch(()=>{});
